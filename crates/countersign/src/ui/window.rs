@@ -1,7 +1,7 @@
 //! The main window: sidebar, item list and details, plus the setup,
 //! sign-in and unlock pages.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use std::time::Duration;
 
@@ -238,6 +238,9 @@ pub struct MainWindow {
     menu_folder: RefCell<Option<countersign_ipc::Folder>>,
     /// Rename and Delete, the context menu of a folder in the sidebar.
     folder_item_menu: gio::Menu,
+    /// Set while the sidebar is rebuilt, when libadwaita selects its first
+    /// item on its own; the filter shown is restored once it is done.
+    rebuilding: Cell<bool>,
     /// The main menu's folder actions, listed while a folder is shown.
     folder_menu_section: gio::Menu,
     filters: RefCell<Vec<Filter>>,
@@ -537,6 +540,7 @@ impl MainWindow {
             folder_menu_section,
             menu_folder: RefCell::default(),
             folder_item_menu: folder_item_menu(),
+            rebuilding: Cell::new(false),
             filters: RefCell::default(),
             filter: RefCell::new(Filter::All),
             search,
@@ -709,12 +713,11 @@ impl MainWindow {
             let weak = weak.clone();
             self.sidebar.connect_selected_notify(move |sidebar| {
                 let Some(me) = weak.upgrade() else { return };
+                if me.rebuilding.get() {
+                    return;
+                }
                 let filter = me.filters.borrow().get(sidebar.selected() as usize).cloned();
                 if let Some(filter) = filter {
-                    // The menu key opens the selected item's menu, and
-                    // libadwaita allows it only with a sidebar-wide menu.
-                    let folder = matches!(filter, Filter::Folder(Some(_)));
-                    sidebar.set_menu_model(folder.then_some(&me.folder_item_menu));
                     me.tools.set_selected(gtk::INVALID_LIST_POSITION);
                     me.apply_filter(filter);
                 }
@@ -919,6 +922,10 @@ impl MainWindow {
             Filter::Sends => "sends",
             _ => "vault",
         };
+        // The menu key opens the selected item's menu, and libadwaita
+        // allows it only with a sidebar-wide menu.
+        let folder = matches!(filter, Filter::Folder(Some(_)));
+        self.sidebar.set_menu_model(folder.then_some(&self.folder_item_menu));
         *self.filter.borrow_mut() = filter;
         self.update_folder_menu();
         self.content.set_visible_child_name(page);
@@ -976,6 +983,7 @@ impl MainWindow {
 
     fn rebuild_sidebar(&self, vault: &VaultSnapshot) {
         let selected = self.filter.borrow().clone();
+        self.rebuilding.set(true);
         self.sidebar.remove_all();
         // One filter per item, in the order the sidebar lists them.
         let mut filters = Vec::new();
@@ -1066,6 +1074,7 @@ impl MainWindow {
         add(&section, &mut filters, Filter::Trash, "user-trash-symbolic", "Trash", vault.trash.len());
         self.sidebar.append(section);
         *self.filters.borrow_mut() = filters;
+        self.rebuilding.set(false);
         self.show_vault_filter(selected);
     }
 
