@@ -8,7 +8,6 @@ edition = "2024"
 rust-version = "1.99"
 license = "GPL-3.0-or-later"
 repository = "https://github.com/BVisagie/countersign"
-authors = ["BVisagie"]
 
 [workspace.dependencies]
 countersign-bw = { path = "crates/countersign-bw" }
