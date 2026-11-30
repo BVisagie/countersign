@@ -10,9 +10,10 @@ and installs the Bitwarden CLI 2026.11.1. It needs the official Bitwarden
 CLI 2026.10.1 or newer, and now GTK 4.22, libadwaita 1.9 and
 gtk4-layer-shell 1.3 or newer, which an up-to-date Omarchy has.
 
-To update, install it as before, then quit Countersign with `Ctrl+Q` and
-start it again. The app and its background service talk to each other as
-before, so there is no need to stop the service first. If Countersign
+To update, install it as before, then quit Countersign with `Ctrl+Q`.
+Its background service stops about a minute later; start Countersign after
+that, or run `pkill -x countersignd` to stop the service at once. Until it
+stops, the new app keeps working with the old service. If Countersign
 installed your Bitwarden CLI, choose **Install** next to 2026.11.1 under
 **Settings → Bitwarden CLI** when you are ready. Installing it locks
 Countersign; until then it keeps using 2026.10.1.
