@@ -120,10 +120,10 @@ official Bitwarden CLI does both. Countersign needs a copy.
 ### Let Countersign install it
 
 On first run, choose **Install the official CLI**. Countersign downloads
-Bitwarden CLI **2026.10.1** for your computer from Bitwarden's GitHub
+Bitwarden CLI **2026.11.1** for your computer from Bitwarden's GitHub
 releases over HTTPS. It refuses the download unless its SHA-256 matches the
 checksum recorded in Countersign's source, then checks `bw --version` and
-keeps it in `~/.local/share/countersign/bitwarden-cli/2026.10.1/`.
+keeps it in `~/.local/share/countersign/bitwarden-cli/2026.11.1/`.
 Countersign downloads only when you ask, never in the background.
 
 ### Use your own CLI
