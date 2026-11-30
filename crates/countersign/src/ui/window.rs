@@ -1278,6 +1278,8 @@ impl MainWindow {
     /// longer listed, such as a deleted folder, falls back to all items.
     fn show_vault_filter(&self, filter: Filter) {
         if let Some(index) = TOOLS.iter().position(|(f, _, _)| *f == filter) {
+            // A rebuilt sidebar has selected its first item on its own.
+            self.sidebar.set_selected(gtk::INVALID_LIST_POSITION);
             self.tools.set_selected(index as u32);
             return;
         }
