@@ -4,15 +4,23 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    # A release has a week to be found out before it is proposed here, in
+    # case it was published by someone who should not have. Security
+    # updates are not held back.
+    cooldown:
+      default-days: 7
     groups:
       cargo:
         update-types: [minor, patch]
     ignore:
       # The tray library ksni still depends on zbus 5. Moving the daemon to
-      # zbus 6 before ksni does would build two copies of zbus.
+      # zbus 6 before ksni does would build two copies of zbus. Lift this
+      # once https://github.com/iovxw/ksni/pull/48 is released.
       - dependency-name: zbus
         update-types: [version-update:semver-major]
   - package-ecosystem: github-actions
     directory: /
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 7

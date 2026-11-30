@@ -82,7 +82,7 @@ fi
 if ((prebuilt)); then
   built=bin
 else
-  cargo build --release
+  cargo build --release --locked
   built=target/release
 fi
 

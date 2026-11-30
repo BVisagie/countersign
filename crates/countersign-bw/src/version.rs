@@ -12,7 +12,7 @@ pub struct CliVersion {
 pub const MINIMUM_VERSION: CliVersion = CliVersion::new(2026, 10, 1);
 
 /// The release Countersign installs when it manages the CLI itself.
-pub const PINNED_VERSION: CliVersion = CliVersion::new(2026, 10, 1);
+pub const PINNED_VERSION: CliVersion = CliVersion::new(2026, 11, 1);
 
 /// One official release archive of [`PINNED_VERSION`], with the SHA-256 that
 /// GitHub publishes for it. Update both whenever the pin changes.
@@ -27,13 +27,13 @@ pub struct PinnedArchive {
 pub const PINNED_ARCHIVES: &[PinnedArchive] = &[
     PinnedArchive {
         arch: "x86_64",
-        file: "bw-linux-2026.10.1.zip",
-        sha256: "eb09c3715291c21cf744819b873a255c1247b1b8b45bae138621a644ec7ad8f5",
+        file: "bw-bit-linux-2026.11.1.zip",
+        sha256: "4c074b8d7a4365075d6628a224f65f29e6797d806b0896850973997464346622",
     },
     PinnedArchive {
         arch: "aarch64",
-        file: "bw-linux-arm64-2026.10.1.zip",
-        sha256: "79ecb3293fb259660961c949d3e32fdab8682b2bcff0f6764ce38a411ca1ac5d",
+        file: "bw-bit-linux-arm64-2026.11.1.zip",
+        sha256: "6e85ed7939414a768a58aa40fff53e2ba79584bb7de73e47b97b206bfb532497",
     },
 ];
 

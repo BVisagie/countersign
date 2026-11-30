@@ -79,6 +79,9 @@ impl Quick {
             window.set_anchor(Edge::Top, true);
             window.set_margin(Edge::Top, 140);
             window.set_exclusive_zone(-1);
+            // Hyprland closes the surface when its monitor goes away; without
+            // this the window would stay "visible" with nothing on screen.
+            window.set_respect_close(true);
         }
 
         // Search row.
@@ -205,6 +208,16 @@ impl Quick {
 
     fn connect(self: &Rc<Self>, open: &gtk::Button) {
         let weak = Rc::downgrade(self);
+        {
+            // Hide rather than destroy, so the next shortcut opens it again.
+            let weak = weak.clone();
+            self.window.connect_close_request(move |_| {
+                if let Some(me) = weak.upgrade() {
+                    me.hide();
+                }
+                glib::Propagation::Stop
+            });
+        }
         {
             let weak = weak.clone();
             self.search.connect_changed(move |_| {

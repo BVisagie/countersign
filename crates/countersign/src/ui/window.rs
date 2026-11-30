@@ -1,7 +1,7 @@
 //! The main window: sidebar, item list and details, plus the setup,
 //! sign-in and unlock pages.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use std::time::Duration;
 
@@ -231,9 +231,16 @@ pub struct MainWindow {
     unlock: Rc<Unlock>,
     sign_in: Rc<SignIn>,
     setup: Rc<Setup>,
-    sidebar: gtk::ListBox,
+    sidebar: adw::Sidebar,
     /// The generator and Send, pinned below the sidebar's filters.
-    tools: gtk::ListBox,
+    tools: adw::Sidebar,
+    /// The folder whose context menu the sidebar last opened.
+    menu_folder: RefCell<Option<countersign_ipc::Folder>>,
+    /// Rename and Delete, the context menu of a folder in the sidebar.
+    folder_item_menu: gio::Menu,
+    /// Set while the sidebar is rebuilt, when libadwaita selects its first
+    /// item on its own; the filter shown is restored once it is done.
+    rebuilding: Cell<bool>,
     /// The main menu's folder actions, listed while a folder is shown.
     folder_menu_section: gio::Menu,
     filters: RefCell<Vec<Filter>>,
@@ -278,14 +285,8 @@ impl MainWindow {
             .build();
 
         // Sidebar.
-        let sidebar = gtk::ListBox::new();
+        let sidebar = adw::Sidebar::builder().vexpand(true).build();
         sidebar.add_css_class("cs-nav");
-        sidebar.set_selection_mode(gtk::SelectionMode::Single);
-        let sidebar_scroll = gtk::ScrolledWindow::builder()
-            .hscrollbar_policy(gtk::PolicyType::Never)
-            .vexpand(true)
-            .child(&sidebar)
-            .build();
         let brand = label("COUNTERSIGN", &["cs-brand"]);
         let sidebar_header = adw::HeaderBar::builder()
             .title_widget(&brand)
@@ -318,15 +319,17 @@ impl MainWindow {
         account.attach(&lock_button, 2, 1, 1, 1);
         // The tools stay pinned above the account, however long the
         // folder list grows.
-        let tools = gtk::ListBox::new();
+        let tools = adw::Sidebar::new();
         tools.add_css_class("cs-nav");
         tools.add_css_class("cs-tools");
-        tools.set_selection_mode(gtk::SelectionMode::Single);
+        let tools_section = adw::SidebarSection::new();
         for (_, icon, text) in TOOLS {
-            tools.append(&nav_row(icon, text, None));
+            tools_section.append(adw::SidebarItem::builder().title(text).icon_name(icon).build());
         }
+        tools.append(tools_section);
+        tools.set_selected(gtk::INVALID_LIST_POSITION);
         let sidebar_column = gtk::Box::new(gtk::Orientation::Vertical, 0);
-        sidebar_column.append(&sidebar_scroll);
+        sidebar_column.append(&sidebar);
         sidebar_column.append(&tools);
         let sidebar_view = adw::ToolbarView::new();
         sidebar_view.add_top_bar(&sidebar_header);
@@ -535,6 +538,9 @@ impl MainWindow {
             sidebar,
             tools,
             folder_menu_section,
+            menu_folder: RefCell::default(),
+            folder_item_menu: folder_item_menu(),
+            rebuilding: Cell::new(false),
             filters: RefCell::default(),
             filter: RefCell::new(Filter::All),
             search,
@@ -625,6 +631,19 @@ impl MainWindow {
                 me.delete_folder(folder);
             }
         });
+        // From the context menu of a folder in the sidebar.
+        action("rename-menu-folder", |me| {
+            let folder = me.menu_folder.borrow().clone();
+            if let Some(folder) = folder {
+                me.ask_folder_name(Some(folder));
+            }
+        });
+        action("delete-menu-folder", |me| {
+            let folder = me.menu_folder.borrow().clone();
+            if let Some(folder) = folder {
+                me.delete_folder(folder);
+            }
+        });
         action("edit", |me| {
             if me.content.visible_child_name().as_deref() == Some("vault")
                 && me.window.visible_dialog().is_none()
@@ -671,55 +690,45 @@ impl MainWindow {
 
         {
             // Right-click a folder, or press the menu key on it, to rename or
-            // delete it.
+            // delete it. On any other row the menu is disabled.
             let weak = weak.clone();
-            let right = gtk::GestureClick::new();
-            right.set_button(gdk::BUTTON_SECONDARY);
-            right.connect_pressed(move |_, _, _, y| {
-                let Some(me) = weak.upgrade() else { return };
-                if let Some(row) = me.sidebar.row_at_y(y as i32) {
-                    me.folder_menu(&row);
-                }
-            });
-            self.sidebar.add_controller(right);
-        }
-        {
-            let weak = weak.clone();
-            let keys = gtk::EventControllerKey::new();
-            keys.connect_key_pressed(move |_, key, _, state| {
-                let Some(me) = weak.upgrade() else { return glib::Propagation::Proceed };
-                let menu_key = key == gdk::Key::Menu
-                    || (key == gdk::Key::F10 && state.contains(gdk::ModifierType::SHIFT_MASK));
-                let focused = gtk::prelude::GtkWindowExt::focus(&me.window)
-                    .and_then(|w| w.ancestor(gtk::ListBoxRow::static_type()))
-                    .and_downcast::<gtk::ListBoxRow>();
-                match focused.or_else(|| me.sidebar.selected_row()) {
-                    Some(row) if menu_key => {
-                        me.folder_menu(&row);
-                        glib::Propagation::Stop
+            self.sidebar.connect_setup_menu(move |_, item| {
+                let (Some(me), Some(item)) = (weak.upgrade(), item) else { return };
+                let filter = me.filters.borrow().get(item.index() as usize).cloned();
+                let folder = match filter {
+                    Some(Filter::Folder(Some(id))) => {
+                        me.app.vault.borrow().folders.iter().find(|f| f.id == id).cloned()
                     }
-                    _ => glib::Propagation::Proceed,
+                    _ => None,
+                };
+                for name in ["rename-menu-folder", "delete-menu-folder"] {
+                    if let Some(action) = me.window.lookup_action(name).and_downcast::<gio::SimpleAction>() {
+                        action.set_enabled(folder.is_some());
+                    }
                 }
+                *me.menu_folder.borrow_mut() = folder;
             });
-            self.sidebar.add_controller(keys);
         }
         {
             let weak = weak.clone();
-            self.sidebar.connect_row_selected(move |_, row| {
-                let (Some(me), Some(row)) = (weak.upgrade(), row) else { return };
-                let filter = me.filters.borrow().get(row.index() as usize).cloned();
+            self.sidebar.connect_selected_notify(move |sidebar| {
+                let Some(me) = weak.upgrade() else { return };
+                if me.rebuilding.get() {
+                    return;
+                }
+                let filter = me.filters.borrow().get(sidebar.selected() as usize).cloned();
                 if let Some(filter) = filter {
-                    me.tools.unselect_all();
+                    me.tools.set_selected(gtk::INVALID_LIST_POSITION);
                     me.apply_filter(filter);
                 }
             });
         }
         {
             let weak = weak.clone();
-            self.tools.connect_row_selected(move |_, row| {
-                let (Some(me), Some(row)) = (weak.upgrade(), row) else { return };
-                if let Some((filter, _, _)) = TOOLS.get(row.index() as usize) {
-                    me.sidebar.unselect_all();
+            self.tools.connect_selected_notify(move |tools| {
+                let Some(me) = weak.upgrade() else { return };
+                if let Some((filter, _, _)) = TOOLS.get(tools.selected() as usize) {
+                    me.sidebar.set_selected(gtk::INVALID_LIST_POSITION);
                     me.apply_filter(filter.clone());
                 }
             });
@@ -889,37 +898,6 @@ impl MainWindow {
         }
     }
 
-    /// Opens Rename and Delete for the folder on `row`, if it is one.
-    fn folder_menu(self: &Rc<Self>, row: &gtk::ListBoxRow) {
-        let filter = self.filters.borrow().get(row.index() as usize).cloned();
-        let Some(Filter::Folder(Some(id))) = filter else { return };
-        let Some(folder) = self.app.vault.borrow().folders.iter().find(|f| f.id == id).cloned() else {
-            return;
-        };
-        let popover = gtk::Popover::new();
-        let column = gtk::Box::new(gtk::Orientation::Vertical, 2);
-        for (label, rename) in [("Rename…", true), ("Delete…", false)] {
-            let button = gtk::Button::builder().label(label).css_classes(["flat"]).build();
-            let (me, folder, popover) = (self.clone(), folder.clone(), popover.clone());
-            button.connect_clicked(move |_| {
-                popover.popdown();
-                if rename {
-                    me.ask_folder_name(Some(folder.clone()))
-                } else {
-                    me.delete_folder(folder.clone())
-                }
-            });
-            column.append(&button);
-        }
-        popover.set_child(Some(&column));
-        popover.set_parent(row);
-        popover.connect_closed(|p| {
-            let p = p.clone();
-            glib::idle_add_local_once(move || p.unparent());
-        });
-        popover.popup();
-    }
-
     /// The folder the sidebar shows, if it shows one.
     fn shown_folder(&self) -> Option<countersign_ipc::Folder> {
         let Filter::Folder(Some(id)) = &*self.filter.borrow() else { return None };
@@ -944,6 +922,10 @@ impl MainWindow {
             Filter::Sends => "sends",
             _ => "vault",
         };
+        // The menu key opens the selected item's menu, and libadwaita
+        // allows it only with a sidebar-wide menu.
+        let folder = matches!(filter, Filter::Folder(Some(_)));
+        self.sidebar.set_menu_model(folder.then_some(&self.folder_item_menu));
         *self.filter.borrow_mut() = filter;
         self.update_folder_menu();
         self.content.set_visible_child_name(page);
@@ -1001,58 +983,68 @@ impl MainWindow {
 
     fn rebuild_sidebar(&self, vault: &VaultSnapshot) {
         let selected = self.filter.borrow().clone();
-        while let Some(row) = self.sidebar.row_at_index(0) {
-            self.sidebar.remove(&row);
-        }
+        self.rebuilding.set(true);
+        self.sidebar.remove_all();
+        // One filter per item, in the order the sidebar lists them.
         let mut filters = Vec::new();
         let items = &vault.items;
         let count = |f: &Filter| items.iter().filter(|i| f.matches(i)).count();
-        let add_row =
-            |filters: &mut Vec<Filter>, filter: Filter, icon: &str, text: &str, count: Option<usize>| {
-                self.sidebar.append(&nav_row(icon, text, count));
-                filters.push(filter);
-            };
-        let add_title = |text: &str| {
-            let title = label(text, &["cs-section-title"]);
-            let row = gtk::ListBoxRow::builder().child(&title).selectable(false).activatable(false).build();
-            self.sidebar.append(&row);
+        let add = |section: &adw::SidebarSection,
+                   filters: &mut Vec<Filter>,
+                   filter: Filter,
+                   icon: &str,
+                   title: &str,
+                   count: usize| {
+            let item = adw::SidebarItem::builder()
+                .title(title)
+                .icon_name(icon)
+                .suffix(&label(&count.to_string(), &["cs-count"]))
+                .build();
+            section.append(item.clone());
+            filters.push(filter);
+            item
         };
-        add_row(&mut filters, Filter::All, "view-grid-symbolic", "All items", Some(items.len()));
-        add_row(
+
+        let section = adw::SidebarSection::new();
+        add(&section, &mut filters, Filter::All, "view-grid-symbolic", "All items", items.len());
+        add(
+            &section,
             &mut filters,
             Filter::Favorites,
             "starred-symbolic",
             "Favorites",
-            Some(count(&Filter::Favorites)),
+            count(&Filter::Favorites),
         );
         for kind in
             [ItemKind::Login, ItemKind::Card, ItemKind::Identity, ItemKind::SecureNote, ItemKind::SshKey]
         {
             let n = count(&Filter::Kind(kind));
             if n > 0 || kind == ItemKind::Login {
-                add_row(&mut filters, Filter::Kind(kind), kind_icon(kind), kind_plural(kind), Some(n));
+                add(&section, &mut filters, Filter::Kind(kind), kind_icon(kind), kind_plural(kind), n);
             }
         }
-        // Titles occupy rows too; keep the filter list aligned with indices.
-        let push_title = |filters: &mut Vec<Filter>, text: &str| {
-            add_title(text);
-            filters.push(Filter::All);
-        };
+        self.sidebar.append(section);
+
         if !vault.folders.is_empty() {
-            push_title(&mut filters, "FOLDERS");
+            let section = adw::SidebarSection::new();
+            section.set_title(Some("Folders"));
+            section.set_menu_model(Some(&self.folder_item_menu));
             for (index, name, depth) in folder_tree(&vault.folders) {
                 let f = Filter::Folder(Some(vault.folders[index].id.clone()));
                 let n = count(&f);
-                let row = nav_row("folder-symbolic", name, Some(n));
-                row.set_margin_start(depth as i32 * 16);
-                self.sidebar.append(&row);
-                filters.push(f);
+                let item = add(&section, &mut filters, f, "folder-symbolic", name, n);
+                // A subfolder names its parent, as the sidebar cannot indent.
+                if depth > 0 {
+                    let full = &vault.folders[index].name;
+                    item.set_subtitle(Some(&full[..full.len() - name.len() - 1]));
+                }
             }
             let none = Filter::Folder(None);
             let n = count(&none);
             if n > 0 {
-                add_row(&mut filters, none, "folder-symbolic", "No folder", Some(n));
+                add(&section, &mut filters, none, "folder-symbolic", "No folder", n);
             }
+            self.sidebar.append(section);
         }
         // Collections, under the organization that owns them.
         for organization in &vault.organizations {
@@ -1061,30 +1053,28 @@ impl MainWindow {
             if owned.is_empty() {
                 continue;
             }
-            push_title(&mut filters, &organization.name.to_uppercase());
+            let section = adw::SidebarSection::new();
+            section.set_title(Some(&organization.name));
             for collection in owned {
                 let f = Filter::Collection(collection.id.clone());
                 let n = count(&f);
-                add_row(&mut filters, f, "user-bookmarks-symbolic", &collection.name, Some(n));
+                add(&section, &mut filters, f, "user-bookmarks-symbolic", &collection.name, n);
             }
+            self.sidebar.append(section);
         }
-        let gap = gtk::ListBoxRow::builder()
-            .child(&gtk::Separator::new(gtk::Orientation::Horizontal))
-            .selectable(false)
-            .activatable(false)
-            .css_classes(["cs-nav-gap"])
-            .build();
-        self.sidebar.append(&gap);
-        filters.push(Filter::All);
-        add_row(
+        let section = adw::SidebarSection::new();
+        add(
+            &section,
             &mut filters,
             Filter::Archive,
             "package-x-generic-symbolic",
             "Archive",
-            Some(vault.archived.len()),
+            vault.archived.len(),
         );
-        add_row(&mut filters, Filter::Trash, "user-trash-symbolic", "Trash", Some(vault.trash.len()));
+        add(&section, &mut filters, Filter::Trash, "user-trash-symbolic", "Trash", vault.trash.len());
+        self.sidebar.append(section);
         *self.filters.borrow_mut() = filters;
+        self.rebuilding.set(false);
         self.show_vault_filter(selected);
     }
 
@@ -1288,14 +1278,21 @@ impl MainWindow {
     /// longer listed, such as a deleted folder, falls back to all items.
     fn show_vault_filter(&self, filter: Filter) {
         if let Some(index) = TOOLS.iter().position(|(f, _, _)| *f == filter) {
-            if let Some(row) = self.tools.row_at_index(index as i32) {
-                self.tools.select_row(Some(&row));
-            }
+            // A rebuilt sidebar has selected its first item on its own.
+            self.sidebar.set_selected(gtk::INVALID_LIST_POSITION);
+            self.tools.set_selected(index as u32);
             return;
         }
         let index = self.filters.borrow().iter().position(|f| *f == filter).unwrap_or(0);
-        if let Some(row) = self.sidebar.row_at_index(index as i32) {
-            self.sidebar.select_row(Some(&row));
+        if self.sidebar.selected() == index as u32 {
+            // Selecting it again would not notify; show it anyway, as a
+            // rebuilt sidebar may list it with new contents.
+            let shown = self.filters.borrow().get(index).cloned();
+            if let Some(shown) = shown {
+                self.apply_filter(shown);
+            }
+        } else {
+            self.sidebar.set_selected(index as u32);
         }
     }
 
@@ -1354,7 +1351,6 @@ const TOOLS: [(Filter, &str, &str); 2] = [
     (Filter::Sends, "send-to-symbolic", "Send"),
 ];
 
-/// A sidebar row: icon, name and an optional count.
 /// A button for the main menu. Its tooltip stays away while the menu is open,
 /// or it would cover the menu's first row.
 fn main_menu_button(menu: &gio::Menu) -> gtk::MenuButton {
@@ -1374,19 +1370,12 @@ fn main_menu_button(menu: &gio::Menu) -> gtk::MenuButton {
     button
 }
 
-fn nav_row(icon: &str, text: &str, count: Option<usize>) -> gtk::Box {
-    let row = gtk::Box::new(gtk::Orientation::Horizontal, 10);
-    let image = gtk::Image::from_icon_name(icon);
-    image.add_css_class("cs-nav-icon");
-    row.append(&image);
-    let name = label(text, &[]);
-    name.set_hexpand(true);
-    name.set_ellipsize(gtk::pango::EllipsizeMode::End);
-    row.append(&name);
-    if let Some(count) = count {
-        row.append(&label(&count.to_string(), &["cs-count"]));
-    }
-    row
+/// The context menu of a folder in the sidebar.
+fn folder_item_menu() -> gio::Menu {
+    let menu = gio::Menu::new();
+    menu.append(Some("Rename…"), Some("win.rename-menu-folder"));
+    menu.append(Some("Delete…"), Some("win.delete-menu-folder"));
+    menu
 }
 
 /// The window actions that act on the open vault.

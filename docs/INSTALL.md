@@ -8,8 +8,8 @@ Both install with the same script.
 
 ## Requirements
 
-- **A Hyprland desktop with GTK 4.18+ and libadwaita 1.7+.** Omarchy already
-  has both, and `gtk4-layer-shell`, which quick access needs.
+- **A Hyprland desktop with GTK 4.22+ and libadwaita 1.9+.** Omarchy already
+  has both, and `gtk4-layer-shell` 1.3+, which quick access needs.
 - **`vte4`**, which runs the Bitwarden CLI's sign-in inside Countersign.
   Omarchy does not include it. The install script checks for these libraries
   and offers to install any that are missing.
@@ -120,10 +120,10 @@ official Bitwarden CLI does both. Countersign needs a copy.
 ### Let Countersign install it
 
 On first run, choose **Install the official CLI**. Countersign downloads
-Bitwarden CLI **2026.10.1** for your computer from Bitwarden's GitHub
+Bitwarden CLI **2026.11.1** for your computer from Bitwarden's GitHub
 releases over HTTPS. It refuses the download unless its SHA-256 matches the
 checksum recorded in Countersign's source, then checks `bw --version` and
-keeps it in `~/.local/share/countersign/bitwarden-cli/2026.10.1/`.
+keeps it in `~/.local/share/countersign/bitwarden-cli/2026.11.1/`.
 Countersign downloads only when you ask, never in the background.
 
 ### Use your own CLI
