@@ -29,7 +29,9 @@ Countersign; until then it keeps using 2026.10.1.
   when its monitor is unplugged, and opens again the next time.
 - **Bitwarden CLI 2026.11.1** is the release Countersign installs.
 - **Updated libraries**, including a fix for a crash in the `url` library
-  (RUSTSEC-2026-0592).
+  (RUSTSEC-2026-0592). Building from source now uses the tested library
+  versions, and the project checks them against RustSec's advisories every
+  week.
 
 ## 0.3.0
 
