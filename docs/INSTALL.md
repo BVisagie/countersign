@@ -8,7 +8,7 @@ Both install with the same script.
 
 ## Requirements
 
-- **A Hyprland desktop with GTK 4.18+ and libadwaita 1.7+.** Omarchy already
+- **A Hyprland desktop with GTK 4.22+ and libadwaita 1.9+.** Omarchy already
   has both, and `gtk4-layer-shell` 1.3+, which quick access needs.
 - **`vte4`**, which runs the Bitwarden CLI's sign-in inside Countersign.
   Omarchy does not include it. The install script checks for these libraries
