@@ -57,11 +57,11 @@ main window instead.
 
 The sidebar filters the vault: all items, favorites, each item type, your
 folders, organization collections, the archive and the trash. Folders nest
-as they do in Bitwarden: a folder named `Work/Clients` shows as **Clients**
-under **Work**, when a folder named `Work` exists. The password generator and
-Send stay at the foot of the sidebar. The main menu is the **≡** button beside
-the name at the top of the sidebar; when the window is too narrow for the
-sidebar, it moves next to the search box.
+as they do in Bitwarden: a folder named `Work/Clients` shows as **Clients**,
+with **Work** beneath its name, when a folder named `Work` exists. The
+password generator and Send stay at the foot of the sidebar. The main menu
+is the **≡** button beside the name at the top of the sidebar; when the
+window is too narrow for the sidebar, it moves next to the search box.
 
 Search covers what the sidebar shows. When a search in a folder or a type
 finds nothing, **Search all items** widens it.
