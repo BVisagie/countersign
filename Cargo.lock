@@ -367,7 +367,7 @@ checksum = "773648b94d0e5d620f64f280777445740e61fe701025087ec8b57f45c791888b"
 
 [[package]]
 name = "countersign"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "async-channel",
  "countersign-ipc",
@@ -387,7 +387,7 @@ dependencies = [
 
 [[package]]
 name = "countersign-bw"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "base64",
  "bytes",
@@ -407,7 +407,7 @@ dependencies = [
 
 [[package]]
 name = "countersign-daemon"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "anyhow",
  "countersign-bw",
@@ -435,7 +435,7 @@ dependencies = [
 
 [[package]]
 name = "countersign-ipc"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "serde",
  "serde_json",

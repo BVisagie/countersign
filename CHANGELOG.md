@@ -3,6 +3,36 @@
 What changed in each Countersign release. The Bitwarden CLI versions are
 the ones that release works with and installs.
 
+## 0.4.0
+
+Moves the sidebar and the keyboard shortcuts onto libadwaita's own widgets,
+and installs the Bitwarden CLI 2026.11.1. It needs the official Bitwarden
+CLI 2026.10.1 or newer, and now GTK 4.22, libadwaita 1.9 and
+gtk4-layer-shell 1.3 or newer, which an up-to-date Omarchy has.
+
+To update, install it as before, then quit Countersign with `Ctrl+Q`.
+Its background service stops about a minute later; start Countersign after
+that, or run `pkill -x countersignd` to stop the service at once. Until it
+stops, the new app keeps working with the old service. If Countersign
+installed your Bitwarden CLI, choose **Install** next to 2026.11.1 under
+**Settings → Bitwarden CLI** when you are ready. Installing it locks
+Countersign; until then it keeps using 2026.10.1.
+
+- **The sidebar** groups the vault, folders, each organization, and Archive
+  and Trash into sections with headings.
+- **Folder menu**: a folder's **Rename** and **Delete** open with a
+  right-click, a long press, the Menu key or `Shift+F10`.
+- **Nested folders** show their parent folder beneath their name.
+- **Keyboard shortcuts** (`Ctrl+?`) can be searched, with a tab for each
+  section.
+- **Quick access closes properly** when Hyprland closes it, for example
+  when its monitor is unplugged, and opens again the next time.
+- **Bitwarden CLI 2026.11.1** is the release Countersign installs.
+- **Updated libraries**, including a fix for a crash in the `url` library
+  (RUSTSEC-2026-0592). Building from source now uses the tested library
+  versions, and the project checks them against RustSec's advisories every
+  week.
+
 ## 0.3.0
 
 Lets you choose what the editor generates. It needs the official Bitwarden
