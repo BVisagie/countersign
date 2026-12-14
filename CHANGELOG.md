@@ -3,6 +3,24 @@
 What changed in each Countersign release. The Bitwarden CLI versions are
 the ones that release works with and installs.
 
+## 0.4.1
+
+Updates the libraries Countersign is built with, fixing three advisories in
+`serde_json`. Nothing else changes. Like 0.4.0, it needs the official
+Bitwarden CLI 2026.10.1 or newer and installs 2026.11.1.
+
+To update, install it as before, then quit Countersign with `Ctrl+Q`.
+Its background service stops about a minute later; start Countersign after
+that, or run `pkill -x countersignd` to stop the service at once. The
+background service has the fixes only once it has restarted.
+
+- **Updated libraries**: `serde_json` 1.0.157 fixes RUSTSEC-2026-0649,
+  RUSTSEC-2026-0650 and RUSTSEC-2026-0659. Countersign reads JSON only from
+  programs and files on your own computer, never from the network, but
+  0.4.0 was built with the affected version.
+- **No yanked libraries**: `serde`, `sha2` and `pin-project-lite` move off
+  releases their authors withdrew.
+
 ## 0.4.0
 
 Moves the sidebar and the keyboard shortcuts onto libadwaita's own widgets,
