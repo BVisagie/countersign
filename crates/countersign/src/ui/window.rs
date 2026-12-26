@@ -510,10 +510,11 @@ impl MainWindow {
         let loading_text = label("", &["cs-gate-body"]);
         loading_text.set_halign(gtk::Align::Center);
         loading.append(&loading_text);
-        // A wide sign-in form must not push the vault's controls, including
-        // the notice's dismiss button, past the edge of a narrow window.
+        // Hidden sign-in forms must not push the notice's dismiss button
+        // or the clipboard receipt past the edges of a small window.
         let stack = gtk::Stack::builder()
             .hhomogeneous(false)
+            .vhomogeneous(false)
             .transition_type(gtk::StackTransitionType::Crossfade)
             .build();
         let gate = |child: &gtk::Widget| {
