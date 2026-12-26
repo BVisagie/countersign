@@ -246,6 +246,7 @@ pub struct MainWindow {
     filters: RefCell<Vec<Filter>>,
     filter: RefCell<Filter>,
     pub search: gtk::SearchEntry,
+    cli_update: super::cli_update::Notice,
     pub list: ItemList,
     list_stack: gtk::Stack,
     list_meta: gtk::Label,
@@ -413,8 +414,10 @@ impl MainWindow {
         list_stack.add_named(&list_column, Some("list"));
         list_stack.add_named(&empty, Some("empty"));
         let receipt = Receipt::new(app);
+        let cli_update = super::cli_update::Notice::new();
         let list_view = adw::ToolbarView::new();
         list_view.add_top_bar(&list_header);
+        list_view.add_top_bar(&cli_update.root);
         list_view.set_content(Some(&list_stack));
         list_view.add_bottom_bar(&receipt.root);
         let list_page = adw::NavigationPage::builder().title("Items").child(&list_view).build();
@@ -507,7 +510,12 @@ impl MainWindow {
         let loading_text = label("", &["cs-gate-body"]);
         loading_text.set_halign(gtk::Align::Center);
         loading.append(&loading_text);
-        let stack = gtk::Stack::builder().transition_type(gtk::StackTransitionType::Crossfade).build();
+        // A wide sign-in form must not push the vault's controls, including
+        // the notice's dismiss button, past the edge of a narrow window.
+        let stack = gtk::Stack::builder()
+            .hhomogeneous(false)
+            .transition_type(gtk::StackTransitionType::Crossfade)
+            .build();
         let gate = |child: &gtk::Widget| {
             let view = adw::ToolbarView::new();
             view.add_top_bar(&adw::HeaderBar::builder().show_title(false).build());
@@ -544,6 +552,7 @@ impl MainWindow {
             filters: RefCell::default(),
             filter: RefCell::new(Filter::All),
             search,
+            cli_update,
             list,
             list_stack,
             list_meta,
@@ -730,6 +739,26 @@ impl MainWindow {
                 if let Some((filter, _, _)) = TOOLS.get(tools.selected() as usize) {
                     me.sidebar.set_selected(gtk::INVALID_LIST_POSITION);
                     me.apply_filter(filter.clone());
+                }
+            });
+        }
+        {
+            let weak = weak.clone();
+            self.cli_update.review.connect_clicked(move |_| {
+                let Some(me) = weak.upgrade() else { return };
+                if me.can_review_update() {
+                    super::prefs::review_cli_update(&me.app, &me.window);
+                }
+            });
+        }
+        {
+            let weak = weak.clone();
+            self.cli_update.dismiss.connect_clicked(move |_| {
+                let Some(me) = weak.upgrade() else { return };
+                if me.can_review_update() {
+                    me.cli_update.dismiss();
+                    me.search.grab_focus();
+                    me.search.set_position(-1);
                 }
             });
         }
@@ -1187,6 +1216,14 @@ impl MainWindow {
         }
     }
 
+    fn can_review_update(&self) -> bool {
+        self.stack.visible_child_name().as_deref() == Some("vault")
+            && self.window.visible_dialog().is_none()
+            && !self.detail.is_editing()
+            && self.app.gtk.is_action_enabled("settings")
+            && self.cli_update.is_current(&self.app.status.borrow().cli)
+    }
+
     /// While the editor is open the list stays put: a sync that rebuilds
     /// it must not move the selection and close the editor. It takes no
     /// clicks or focus, but is not dimmed, so the item being edited stays
@@ -1194,6 +1231,8 @@ impl MainWindow {
     pub fn set_editing(&self, editing: bool) {
         self.list.view.set_can_target(!editing);
         self.list.view.set_can_focus(!editing);
+        let in_vault = self.stack.visible_child_name().as_deref() == Some("vault");
+        self.cli_update.update(&self.app.status.borrow().cli, in_vault, editing);
     }
 
     /// Asks for a folder name: a new folder, or a rename of `folder`.
@@ -1493,6 +1532,7 @@ impl View for MainWindow {
                 self.detail.reload(None);
             }
         }
+        self.cli_update.update(&status.cli, page == "vault", self.detail.is_editing());
         self.update_sync_label(status);
         self.dot.set_css_classes(&match (status.vault, status.syncing) {
             (_, true) => vec!["cs-dot", "syncing"],

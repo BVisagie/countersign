@@ -3,6 +3,12 @@
 What changed in each Countersign release. The Bitwarden CLI versions are
 the ones that release works with and installs.
 
+## Unreleased
+
+- **Bitwarden CLI updates.** If Countersign manages your CLI, a notice
+  below **Search vault** lets you review an available update in Settings.
+  You can dismiss it until you quit. Only **Install** starts the update.
+
 ## 0.4.2
 
 This security update fixes a D-Bus issue that could cause Countersign to

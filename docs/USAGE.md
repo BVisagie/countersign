@@ -66,6 +66,13 @@ window is too narrow for the sidebar, it moves next to the search box.
 Search covers what the sidebar shows. When a search in a folder or a type
 finds nothing, **Search all items** widens it.
 
+If Countersign has a newer official Bitwarden CLI for the copy it manages,
+a notice appears below **Search vault** after you unlock. You can keep
+typing. **Review version…** opens Settings at **Bitwarden CLI**. Only
+**Install** starts the update, which locks Countersign when it switches
+versions. **×** hides the notice for that version until you quit Countersign.
+You can still install it in Settings.
+
 Select an item to see it. Passwords, card numbers, security codes and
 hidden fields stay masked until you press the eye button, and hide again
 after a minute. Notes show in full, except on items that ask for the master
