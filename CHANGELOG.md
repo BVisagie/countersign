@@ -3,11 +3,22 @@
 What changed in each Countersign release. The Bitwarden CLI versions are
 the ones that release works with and installs.
 
-## Unreleased
+## 0.4.3
 
-- **Bitwarden CLI updates.** If Countersign manages your CLI, a notice
-  below **Search vault** lets you review an available update in Settings.
-  You can dismiss it until you quit. Only **Install** starts the update.
+If Countersign manages your Bitwarden CLI, you can now see available
+updates below **Search vault** after unlocking. Keep typing to search,
+or choose **Review version…** to see the installed and available versions
+together in Settings. Only **Install** starts the update. Switching to
+the new CLI locks the vault.
+
+- **Dismiss with ×** to hide that version until you quit Countersign.
+  You can still install it under **Settings → Bitwarden CLI**.
+- **Small windows** keep the lock warning in view in Settings and the
+  clipboard receipt visible below the item list.
+
+As in 0.4.2, Countersign needs the official Bitwarden CLI 2026.10.1 or
+newer and installs 2026.11.2. After updating Countersign, quit it with
+`Ctrl+Q` and start it again.
 
 ## 0.4.2
 
