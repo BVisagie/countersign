@@ -3,6 +3,19 @@
 What changed in each Countersign release. The Bitwarden CLI versions are
 the ones that release works with and installs.
 
+## Unreleased
+
+- Countersign now installs Bitwarden CLI **2026.11.2**. If Countersign
+  manages your CLI, choose **Install** under **Settings → Bitwarden CLI**
+  to update. The minimum supported version remains 2026.10.1.
+- Updated zbus and the tray library to address
+  [GHSA-pw6x-mf6v-82h4](https://github.com/z-galaxy/zbus/security/advisories/GHSA-pw6x-mf6v-82h4).
+  The daemon reconnects to logind when a subscription ends. If a working
+  sleep watch disappears while suspend locking is enabled, it locks the vault.
+- Release downloads check the selected archive in a fresh directory.
+  The installer checks minimum library versions. Release archives include
+  dependency notices and build details, with signed provenance on GitHub.
+
 ## 0.4.1
 
 Updates the libraries Countersign is built with, fixing three advisories in

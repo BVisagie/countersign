@@ -2,13 +2,19 @@ name: Release
 
 # A tag v<version> builds the release archives, one for x86_64 and one for
 # aarch64, and drafts a GitHub release with them; publishing the draft is done
-# by hand. A pull request that changes the packaging builds the archives
-# without releasing them.
+# by hand. Pull requests that change dependencies or packaging build both
+# archives without releasing them.
 on:
   push:
     tags: ["v*"]
   pull_request:
     paths:
+      - Cargo.toml
+      - Cargo.lock
+      - crates/*/Cargo.toml
+      - crates/*/build.rs
+      - data/gtk4-layer-shell-gir.LICENSE
+      - scripts/notices.py
       - .github/keys/**
       - .github/workflows/release.yml
       - scripts/install.sh
@@ -20,6 +26,10 @@ permissions:
   contents: read
 
 jobs:
+  audit:
+    if: github.ref_type == 'tag'
+    uses: ./.github/workflows/audit.yml
+
   package:
     strategy:
       matrix:
@@ -45,7 +55,11 @@ jobs:
       # Built on Arch, like Omarchy, so it links the libraries Omarchy has.
       - name: Use Arch Linux
         if: matrix.arch == 'x86_64'
-        run: docker pull archlinux:latest && docker tag archlinux:latest countersign-build
+        run: |
+          docker pull archlinux:latest
+          docker tag archlinux:latest countersign-build
+          digest=$(docker image inspect --format '{{index .RepoDigests 0}}' countersign-build)
+          echo "BUILD_BASE=$digest" >>"$GITHUB_ENV"
       # Arch Linux ARM publishes no container image, only a root filesystem,
       # signed by its build system. Its download server has no HTTPS, so the
       # signature, checked against the key kept in this repository, is what
@@ -59,13 +73,15 @@ jobs:
           curl -fsSL -o root.tar.gz.sig "$url.sig"
           gpg --dearmor <"$GITHUB_WORKSPACE/.github/keys/archlinuxarm-build-system.asc" >archlinuxarm.gpg
           gpgv --keyring ./archlinuxarm.gpg root.tar.gz.sig root.tar.gz
+          digest=$(sha256sum root.tar.gz)
+          echo "BUILD_BASE=$url sha256:${digest%% *}" >>"$GITHUB_ENV"
           docker import root.tar.gz countersign-build
           rm root.tar.gz root.tar.gz.sig archlinuxarm.gpg
       # Only a tag's build reports a plain version; any other is a dev build.
       - name: Build, check and pack
         env:
           COUNTERSIGN_RELEASE: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
-        run: docker run --rm -e COUNTERSIGN_RELEASE -v "$GITHUB_WORKSPACE:/src" -w /src countersign-build scripts/release-build.sh
+        run: docker run --rm -e BUILD_BASE -e COUNTERSIGN_RELEASE -v "$GITHUB_WORKSPACE:/src" -w /src countersign-build scripts/release-build.sh
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: countersign-${{ matrix.arch }}
@@ -79,11 +95,13 @@ jobs:
           if-no-files-found: error
 
   release:
-    needs: package
+    needs: [package, audit]
     if: github.ref_type == 'tag'
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      id-token: write
+      attestations: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -96,6 +114,10 @@ jobs:
       - name: Checksum the archives
         working-directory: dist
         run: sha256sum countersign-x86_64.tar.gz countersign-aarch64.tar.gz >SHA256SUMS
+      - name: Sign build provenance for both archives
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-checksums: dist/SHA256SUMS
       - name: Draft the release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -113,22 +135,18 @@ jobs:
 
           ## Install
 
-          On Omarchy, on an x86_64 (Intel or AMD) or aarch64 (ARM) computer, in a
-          terminal:
+          On Omarchy, run this Bash block on x86_64 (Intel or AMD) or aarch64 (ARM).
 
-          \`\`\`bash
-          mkdir -p ~/Downloads/countersign && cd ~/Downloads/countersign
-          arch=\$(uname -m)
-          curl -LO $repo/releases/download/$GITHUB_REF_NAME/countersign-\$arch.tar.gz
-          curl -LO $repo/releases/download/$GITHUB_REF_NAME/SHA256SUMS
-          sha256sum -c --ignore-missing SHA256SUMS && tar xf countersign-\$arch.tar.gz && countersign-\$arch/scripts/install.sh
-          \`\`\`
-
-          \`sha256sum -c\` should say \`countersign-x86_64.tar.gz: OK\`, or
-          \`countersign-aarch64.tar.gz: OK\` on ARM. Then open Countersign from your
-          app launcher. [The install guide]($repo/blob/$GITHUB_REF_NAME/docs/INSTALL.md)
-          explains each step, how to add a key for quick access, and how to update.
           NOTES
+          # Reuse the tested install block with this tag's URL.
+          sed -n '/^## Install a release$/,/^## Build from source$/p' docs/INSTALL.md |
+            awk -v url="$repo/releases/download/$GITHUB_REF_NAME" '
+              /^```/ { print; if (block) exit; block=1; next }
+              block { if (/^  base=/) $0="  base=" url; print }
+            ' >>notes.md
+          grep -q '^  base=' notes.md
+          echo >>notes.md
+          echo "[Install guide]($repo/blob/$GITHUB_REF_NAME/docs/INSTALL.md)" >>notes.md
           flags=(--draft --verify-tag --title "Countersign ${GITHUB_REF_NAME#v}" --notes-file notes.md)
           if [[ $GITHUB_REF_NAME == *-* ]]; then
             flags+=(--prerelease)

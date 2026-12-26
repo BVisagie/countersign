@@ -65,18 +65,29 @@ You need Omarchy, on an Intel or AMD (x86_64) or an ARM (aarch64) computer,
 and a Bitwarden account. On another Hyprland desktop, or to run the latest
 code, [build it from source](docs/INSTALL.md#build-from-source) instead.
 
-1. **Download and install.** Run these in a terminal:
+1. **Download and install.** Run this Bash block in a terminal.
 
    ```bash
-   mkdir -p ~/Downloads/countersign && cd ~/Downloads/countersign
-   arch=$(uname -m)
-   curl -LO https://github.com/BVisagie/countersign/releases/latest/download/countersign-$arch.tar.gz
-   curl -LO https://github.com/BVisagie/countersign/releases/latest/download/SHA256SUMS
-   sha256sum -c --ignore-missing SHA256SUMS && tar xf countersign-$arch.tar.gz && countersign-$arch/scripts/install.sh
+   (
+     set -e
+     mkdir -p ~/Downloads
+     dir=$(mktemp -d ~/Downloads/countersign.XXXXXXXX)
+     trap 'rm -rf "$dir"' EXIT
+     cd "$dir"
+     base=https://github.com/BVisagie/countersign/releases/latest/download
+     arch=$(uname -m)
+     archive=countersign-$arch.tar.gz
+     curl -fsSLO "$base/$archive"
+     curl -fsSLO "$base/SHA256SUMS"
+     awk -v file="$archive" '$2 == file { print; n++ } END { exit n != 1 }' SHA256SUMS >selected.sha256
+     sha256sum --strict -c selected.sha256
+     tar xf "$archive"
+     "countersign-$arch/scripts/install.sh"
+   )
    ```
 
    `uname -m` names your computer's architecture, so the commands download
-   the archive built for it. `sha256sum -c` checks the download and should
+   the archive built for it. `sha256sum` checks the download and should
    say `countersign-x86_64.tar.gz: OK` (or `aarch64` on ARM); if it does
    not, nothing is unpacked or installed. The install script installs
    Countersign for your user. Omarchy lacks one library it needs, `vte4`, so
@@ -90,7 +101,7 @@ code, [build it from source](docs/INSTALL.md#build-from-source) instead.
    the Bitwarden CLI, does both, and Countersign is the window around it.
    If it asks, choose **Install the official CLI**: Countersign downloads it
    and checks it against a checksum recorded in its source. Countersign works with CLI
-   **2026.10.1 or newer**, and installs 2026.11.1.
+   **2026.10.1 or newer**, and installs 2026.11.2.
 
 4. **Sign in.** Choose your server (US cloud, EU cloud or self-hosted), sign
    in with your email or an API key, then unlock with your master password.

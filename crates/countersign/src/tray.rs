@@ -32,7 +32,7 @@ impl CountersignTray {
         StandardItem {
             label: label.into(),
             enabled,
-            activate: Box::new(move |tray: &mut Self| {
+            activate: Box::new(move |tray: &mut Self, _token| {
                 let _ = tray.actions.try_send(action);
             }),
             ..Default::default()
@@ -62,11 +62,11 @@ impl Tray for CountersignTray {
         }
     }
 
-    fn activate(&mut self, _x: i32, _y: i32) {
+    fn activate(&mut self, _x: i32, _y: i32, _token: Option<String>) {
         let _ = self.actions.try_send(Action::Open);
     }
 
-    fn secondary_activate(&mut self, _x: i32, _y: i32) {
+    fn secondary_activate(&mut self, _x: i32, _y: i32, _token: Option<String>) {
         let _ = self.actions.try_send(Action::Quick);
     }
 
@@ -82,7 +82,7 @@ impl Tray for CountersignTray {
     }
 
     // Keep running when no tray host is present yet; one may start later.
-    fn watcher_offline(&self, _reason: ksni::OfflineReason) -> bool {
+    fn tray_unavailable(&self, _reason: ksni::Error) -> bool {
         true
     }
 }

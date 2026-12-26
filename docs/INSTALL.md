@@ -10,9 +10,11 @@ Both install with the same script.
 
 - **A Hyprland desktop with GTK 4.22+ and libadwaita 1.9+.** Omarchy already
   has both, and `gtk4-layer-shell` 1.3+, which quick access needs.
-- **`vte4`**, which runs the Bitwarden CLI's sign-in inside Countersign.
+- **`vte4` 0.76+**, which runs the Bitwarden CLI's sign-in inside Countersign.
   Omarchy does not include it. The install script checks for these libraries
   and offers to install any that are missing.
+- **For prebuilt releases**, Omarchy with pacman, vercmp and glibc 2.39+
+  on x86_64 or aarch64. Update the system if the libraries are too old.
 - **Optional: a bar with a system tray** (StatusNotifierItem), for the tray
   icon. Everything else works without one.
 - **The official Bitwarden CLI.** Countersign can install it for you; see
@@ -29,25 +31,43 @@ Building from source also needs:
 
 ## Install a release
 
-Run these in a terminal. They download the latest release for your
-computer's architecture, which `uname -m` names, into a folder of its own,
-then check it, unpack it and install it:
+Run this Bash block in a terminal. It uses a fresh directory, checks the
+archive for your architecture and deletes the temporary files on exit.
 
 ```bash
-mkdir -p ~/Downloads/countersign && cd ~/Downloads/countersign
-arch=$(uname -m)
-curl -LO https://github.com/BVisagie/countersign/releases/latest/download/countersign-$arch.tar.gz
-curl -LO https://github.com/BVisagie/countersign/releases/latest/download/SHA256SUMS
-sha256sum -c --ignore-missing SHA256SUMS && tar xf countersign-$arch.tar.gz && countersign-$arch/scripts/install.sh
+(
+  set -e
+  mkdir -p ~/Downloads
+  dir=$(mktemp -d ~/Downloads/countersign.XXXXXXXX)
+  trap 'rm -rf "$dir"' EXIT
+  cd "$dir"
+  base=https://github.com/BVisagie/countersign/releases/latest/download
+  arch=$(uname -m)
+  archive=countersign-$arch.tar.gz
+  curl -fsSLO "$base/$archive"
+  curl -fsSLO "$base/SHA256SUMS"
+  awk -v file="$archive" '$2 == file { print; n++ } END { exit n != 1 }' SHA256SUMS >selected.sha256
+  sha256sum --strict -c selected.sha256
+  tar xf "$archive"
+  "countersign-$arch/scripts/install.sh"
+)
 ```
 
-`sha256sum -c` should say `countersign-x86_64.tar.gz: OK`, or
+`sha256sum` should say `countersign-x86_64.tar.gz: OK`, or
 `countersign-aarch64.tar.gz: OK` on ARM. If it says `FAILED`, the download
-is damaged or incomplete, and the last line stops there without unpacking
-or installing it: download both files again. If a library Countersign
+is damaged or incomplete, and the block stops before unpacking or installing
+it. Run the entire block again. If a library Countersign
 needs is missing, the install script offers to install it with pacman,
 which asks for your password first. On Omarchy that is `vte4`. See
 [What the install script does](#what-the-install-script-does).
+
+For releases with signed build provenance, you can also verify the archive
+with GitHub CLI. Insert the following command just before `tar xf` in the
+block above. It checks which repository and workflow built the archive.
+
+```bash
+gh attestation verify "$archive" --repo BVisagie/countersign --signer-workflow BVisagie/countersign/.github/workflows/release.yml
+```
 
 Then open Countersign from your app launcher, or run `countersign`, and
 [add it to Hyprland](#add-it-to-hyprland). Older releases are on the
@@ -70,6 +90,7 @@ your user only:
 | What | Where |
 | --- | --- |
 | `countersign` (the app) and `countersignd` (its background service) | `~/.local/bin/` |
+| Project license and bundled release notices | `~/.local/share/licenses/countersign/` |
 | Desktop entry | `~/.local/share/applications/io.github.bvisagie.Countersign.desktop` |
 | Icons | `~/.local/share/icons/hicolor/scalable/apps/io.github.bvisagie.Countersign.svg` and `~/.local/share/icons/hicolor/symbolic/apps/io.github.bvisagie.Countersign-symbolic.svg` |
 
@@ -120,10 +141,10 @@ official Bitwarden CLI does both. Countersign needs a copy.
 ### Let Countersign install it
 
 On first run, choose **Install the official CLI**. Countersign downloads
-Bitwarden CLI **2026.11.1** for your computer from Bitwarden's GitHub
+Bitwarden CLI **2026.11.2** for your computer from Bitwarden's GitHub
 releases over HTTPS. It refuses the download unless its SHA-256 matches the
 checksum recorded in Countersign's source, then checks `bw --version` and
-keeps it in `~/.local/share/countersign/bitwarden-cli/2026.11.1/`.
+keeps it in `~/.local/share/countersign/bitwarden-cli/2026.11.2/`.
 Countersign downloads only when you ask, never in the background.
 
 ### Use your own CLI
@@ -168,9 +189,9 @@ terminal, and the other way round.
 
 ## Updating
 
-Run the commands in [Install a release](#install-a-release) again. They
-use the same folder, so the new archive replaces the old one and unpacks
-over it. Your settings and sign-in are kept. From source:
+Run the commands in [Install a release](#install-a-release) again.
+Each update starts with an empty download folder. Your settings and sign-in
+are kept. To update a source build, run the following commands.
 
 ```bash
 cd countersign
@@ -198,6 +219,7 @@ If you use your own CLI, update it as you normally would.
    rm ~/.local/share/applications/io.github.bvisagie.Countersign.desktop
    rm ~/.local/share/icons/hicolor/scalable/apps/io.github.bvisagie.Countersign.svg
    rm ~/.local/share/icons/hicolor/symbolic/apps/io.github.bvisagie.Countersign-symbolic.svg
+   rm -r ~/.local/share/licenses/countersign
    rm -r ~/.config/countersign ~/.local/share/countersign
    ```
 

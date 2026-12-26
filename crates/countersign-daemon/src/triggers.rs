@@ -12,17 +12,8 @@ use crate::{hyprland, logind};
 pub fn spawn(daemon: Arc<Daemon>) {
     tokio::spawn(watch_idle_and_screen(daemon.clone()));
     tokio::spawn(sync_periodically(daemon.clone()));
-    let d = daemon.clone();
-    tokio::spawn(async move {
-        if let Err(e) = logind::watch_sleep(d).await {
-            tracing::warn!("cannot watch for sleep: {e}");
-        }
-    });
-    tokio::spawn(async move {
-        if let Err(e) = logind::watch_session_lock(daemon).await {
-            tracing::warn!("cannot watch logind session locks: {e}");
-        }
-    });
+    tokio::spawn(logind::watch(daemon.clone(), logind::Watch::Sleep));
+    tokio::spawn(logind::watch(daemon, logind::Watch::Session));
 }
 
 /// Polls Hyprland's lock state and the inactivity timer, only while the

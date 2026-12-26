@@ -39,7 +39,7 @@ if [[ $arch == aarch64 ]]; then
 fi
 
 # -uu also downgrades, so every package matches the mirror's version.
-pacman -Syuu --noconfirm --needed base-devel git gtk4 libadwaita gtk4-layer-shell vte4 rustup ttf-dejavu
+pacman -Syuu --noconfirm --needed base-devel git gtk4 libadwaita gtk4-layer-shell vte4 rustup python ttf-dejavu
 
 # The workspace belongs to the runner's user; git refuses it otherwise, and
 # package.sh needs the commit's time.
@@ -47,9 +47,11 @@ git config --global --add safe.directory "$PWD"
 
 rustup default stable
 rustup component add clippy rustfmt
+cargo fetch --locked --target "$(rustc -vV | sed -n 's/^host: //p')"
 cargo fmt --all --check
-cargo clippy --workspace --all-targets -- -D warnings
-cargo test --workspace
+cargo clippy --workspace --all-targets --locked -- -D warnings
+cargo test --workspace --locked
+git diff --exit-code HEAD -- Cargo.lock
 
 scripts/package.sh
 
@@ -58,6 +60,15 @@ scripts/package.sh
 # desktop for dbus-run-session to disturb.
 unpacked=$(mktemp -d)
 tar -C "$unpacked" -xzf "dist/countersign-$arch.tar.gz"
+packed=$unpacked/countersign-$arch
+test -s "$packed/THIRD-PARTY-NOTICES.txt"
+grep -q '^=== tokio ' "$packed/THIRD-PARTY-NOTICES.txt"
+grep -q '^=== Rust standard library ' "$packed/THIRD-PARTY-NOTICES.txt"
+cmp LICENSE "$packed/LICENSE"
+grep -Fq "$(sha256sum Cargo.lock)" "$packed/BUILD-INFO.txt"
+# Exercise the packaged installer with the actual distribution versions.
+XDG_BIN_HOME="$unpacked/bin" XDG_DATA_HOME="$unpacked/data" "$packed/scripts/install.sh" </dev/null
+cmp "$packed/THIRD-PARTY-NOTICES.txt" "$unpacked/data/licenses/countersign/THIRD-PARTY-NOTICES.txt"
 # A tag's binaries must report that release, not a dev version.
 if [[ -n ${COUNTERSIGN_RELEASE:-} ]]; then
   reported=$("$unpacked/countersign-$arch/bin/countersign" --version)
