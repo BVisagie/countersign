@@ -1081,10 +1081,10 @@ pub(crate) fn ipc_error(error: BwError) -> IpcError {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
 
-    fn daemon() -> (Arc<Daemon>, tempfile::TempDir) {
+    pub(crate) fn daemon() -> (Arc<Daemon>, tempfile::TempDir) {
         let root = tempfile::tempdir().unwrap();
         let paths = Paths {
             settings_file: root.path().join("settings.toml"),

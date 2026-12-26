@@ -116,8 +116,13 @@ its values remain on the clipboard.
   if it is still Countersign's value.
 - **Triggers.** An inactivity timer; Hyprland's session lock, read from its
   IPC socket every 500 ms while unlocked; logind's `Lock` signal for the
-  display session; and a logind sleep delay inhibitor held only while
-  unlocked, released after locking.
+  display session; and a logind sleep delay inhibitor held while unlocking
+  or unlocked when suspend locking is enabled. The daemon locks before
+  releasing that inhibitor. It logs interrupted subscriptions and reconnects
+  with backoff, requesting a new inhibitor when needed. Losing an established
+  sleep watch also locks an open or opening vault if suspend locking is on.
+  A machine without logind can still unlock. The idle and Hyprland checks
+  run independently.
 
 ## Installing the CLI
 

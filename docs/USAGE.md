@@ -191,6 +191,10 @@ Countersign also locks:
 - when your screen locks, through Hyprland or logind,
 - before the computer sleeps.
 
+**Lock before sleep** depends on logind. If Countersign loses a working
+sleep subscription while this setting is on, it locks the vault and tries
+to reconnect. If your system lacks logind, lock manually before suspending.
+
 Locking clears Countersign's copy, closes any editor and forgets the shown
 item and generated password.
 

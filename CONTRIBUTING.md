@@ -35,6 +35,36 @@ build reports a dev version such as `0.1.0+dev.2.30530ac`, two commits after
 `v0.1.0` at commit `30530ac`. Uncommitted changes do not show in it.
 `Cargo.toml` keeps the last release's number until the next release bumps it.
 
+## Dependency and release checks
+
+Keep routine updates on the seven-day cooldown. Check upstream security
+notices promptly. Run `cargo audit` on the updated lockfile and review
+the release workflow's two architecture builds. The package script uses
+Python 3 and the Rust standard library notices supplied by rustup. Review
+`THIRD-PARTY-NOTICES.txt` in the archive when dependencies change. Check
+that each license is complete, including bundled components. For crates
+that omit their license, verify it at the published revision and include
+a version-specific copy as in [the notices generator](scripts/notices.py).
+
+Run `scripts/test-install.sh` and `scripts/test-download.sh` to test the
+installer and the published download commands using temporary files.
+On a test desktop, check tray startup and host restart, session lock and
+suspend/resume before shipping changes to D-Bus or lock handling. Use
+a throwaway vault for lock tests.
+
+Before changing either supported Bitwarden CLI version, run both contract
+suites against the candidate with the throwaway-account configuration
+described in [the CLI contract](crates/countersign-bw/tests/contract.rs).
+Run them sequentially because they share the account.
+
+```bash
+cargo test --locked -p countersign-bw --test contract -- --ignored
+cargo test --locked -p countersign-daemon contract:: -- --ignored --test-threads=1
+```
+
+Update both architecture checksums, the pin and the install documentation
+together once the tests pass.
+
 ## Keep your real vault out of it
 
 Your default Countersign folders belong to your real vault. Run a

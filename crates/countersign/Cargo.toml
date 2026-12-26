@@ -15,9 +15,8 @@ countersign-ipc.workspace = true
 gtk.workspace = true
 gtk4-layer-shell.workspace = true
 libc.workspace = true
-ksni = { version = "0.3.7", default-features = false, features = ["blocking", "async-io"] }
+ksni = { version = "0.4.0", default-features = false, features = ["blocking", "zruntime"] }
 nucleo-matcher.workspace = true
-serde.workspace = true
 serde_json.workspace = true
 toml.workspace = true
 vte4 = { version = "0.10.0", features = ["v0_76"] }

@@ -16,6 +16,7 @@ on:
       - .github/workflows/audit.yml
       - Cargo.lock
   workflow_dispatch:
+  workflow_call:
 
 permissions:
   contents: read
@@ -30,3 +31,22 @@ jobs:
           persist-credentials: false
       - run: cargo install --locked cargo-audit --version 0.23.0
       - run: cargo audit
+      # Advisory databases can lag the original publication. Surface recent
+      # reports for human review, including fixes already in the lockfile.
+      - name: Check recent upstream security notices
+        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          since=$(date -u -d '14 days ago' +%FT%TZ)
+          for repo in bitwarden/clients z-galaxy/zbus iovxw/ksni rustls/rustls aws/aws-lc-rs aws/aws-lc; do
+            gh api --paginate "repos/$repo/security-advisories?state=published&per_page=100" |
+              jq -r --arg since "$since" '.[] | select(.updated_at >= $since) | .ghsa_id' |
+              while read -r id; do
+                [[ $id =~ ^GHSA-[a-z0-9-]+$ ]] || exit 1
+                url="https://github.com/$repo/security/advisories/$id"
+                echo "::warning::Review upstream advisory $url"
+                echo "- [$repo $id]($url)" >>"$GITHUB_STEP_SUMMARY"
+              done
+          done

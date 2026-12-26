@@ -259,6 +259,28 @@ fn extract_bw(zip_path: &Path, binary: &PathBuf) -> Result<(), IpcError> {
 mod tests {
     use super::*;
 
+    #[test]
+    fn extracts_only_the_deflated_cli_and_never_overwrites_it() {
+        let tmp = tempfile::tempdir().unwrap();
+        let archive = tmp.path().join("cli.zip");
+        let binary = tmp.path().join("bw");
+        let mut zip = zip::ZipWriter::new(fs::File::create(&archive).unwrap());
+        let options =
+            zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Deflated);
+        zip.start_file("extra", options).unwrap();
+        zip.write_all(b"ignored").unwrap();
+        zip.start_file("bw", options).unwrap();
+        zip.write_all(b"official CLI fixture").unwrap();
+        zip.finish().unwrap();
+
+        extract_bw(&archive, &binary).unwrap();
+        assert_eq!(fs::read(&binary).unwrap(), b"official CLI fixture");
+        assert!(!tmp.path().join("extra").exists());
+        fs::write(&binary, b"existing").unwrap();
+        assert!(extract_bw(&archive, &binary).is_err());
+        assert_eq!(fs::read(binary).unwrap(), b"existing");
+    }
+
     fn release(root: &Path, version: &str, contents: &str) {
         fs::create_dir_all(root.join(version)).unwrap();
         fs::write(root.join(version).join("bw"), contents).unwrap();

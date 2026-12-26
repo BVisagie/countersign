@@ -54,9 +54,28 @@ A release archive is built by GitHub Actions from the tagged commit, in an
 Arch Linux container for x86_64 and an Arch Linux ARM container for
 aarch64, each installing packages from Omarchy's stable mirror. Arch Linux
 ARM's root filesystem is checked against its build system's signing key,
-kept in `.github/keys/`. Its `SHA256SUMS` shows that the download arrived
-intact; like the archive, it comes from this repository's release page.
-Building from source avoids trusting the archive.
+kept in `.github/keys/`. Each archive includes `BUILD-INFO.txt` with the
+commit, build image or root filesystem digest, package versions, lockfile
+checksum and Rust toolchain. The build uses the committed lockfile and
+the release job requires a fresh RustSec audit. The weekly and release
+audits also flag recent upstream security notices for review, since a
+new advisory can take time to reach RustSec.
+
+The installer commands require exactly one checksum for your architecture.
+The archive and `SHA256SUMS` come from the same GitHub release. The
+[install guide](INSTALL.md#install-a-release) explains how to verify the
+signed build provenance for releases that include it.
+
+### Sources and licenses
+
+The [releases page](https://github.com/BVisagie/countersign/releases)
+provides the source for each tag, including the build scripts and
+`Cargo.lock`. The archive's `THIRD-PARTY-NOTICES.txt` includes license
+and copyright texts, direct source download links for the unmodified
+crates (including the MPL-2.0 components) and the standard library's
+notices. Cargo checks the downloaded crate archives against the locked
+checksums. From the corresponding source checkout, `cargo vendor --locked`
+can collect a local copy of the Rust dependencies.
 
 ## The CLI download
 

@@ -3,6 +3,30 @@
 What changed in each Countersign release. The Bitwarden CLI versions are
 the ones that release works with and installs.
 
+## 0.4.2
+
+This security update fixes a D-Bus issue that could cause Countersign to
+miss session lock or sleep notifications. It also improves recovery if the
+connection to logind drops.
+
+**Restart after updating** so the background service gets the fix. Install
+the update, quit Countersign with `Ctrl+Q` and wait about a minute for the
+service to exit. To stop it immediately, run `pkill -x countersignd`.
+Then start Countersign again.
+
+- **Automatic locking.** Updated zbus and the tray library to address
+  [GHSA-pw6x-mf6v-82h4](https://github.com/z-galaxy/zbus/security/advisories/GHSA-pw6x-mf6v-82h4).
+  Countersign reconnects when a logind subscription ends. If a working
+  sleep watch disappears while suspend locking is enabled, Countersign
+  locks the vault.
+- **Bitwarden CLI.** If Countersign manages your CLI, choose **Install**
+  under **Settings → Bitwarden CLI** to update to **2026.11.2**. Installing
+  the CLI locks the vault. The minimum supported version remains 2026.10.1.
+- **Installation.** The download instructions verify the selected archive
+  in a fresh directory. The installer checks minimum library versions.
+  Archives include dependency notices and build details, and GitHub
+  provides signed build provenance for both architectures.
+
 ## 0.4.1
 
 Updates the libraries Countersign is built with, fixing three advisories in
