@@ -74,6 +74,16 @@ sidebar.cs-tools { border-top: 1px solid var(--cs-line); }
 }
 .cs-search:focus-within { border-color: var(--cs-focus); background-color: var(--view-bg-color); }
 
+.cs-cli-update {
+  margin: 2px 6px 4px; padding-right: 4px;
+  border-left: 2px solid var(--cs-focus); border-radius: var(--cs-radius-small);
+  background-color: var(--cs-hover);
+}
+.cs-cli-update button:first-child { padding: 7px 10px; }
+.cs-cli-update button:first-child image { color: var(--cs-focus); }
+.cs-update-title { font-weight: 600; }
+.cs-update-version { font-size: 0.9em; font-weight: normal; color: var(--cs-dim); }
+
 listview.cs-items, list.cs-items { background: transparent; }
 listview.cs-items > row {
   padding: 6px 10px; margin: 1px 6px; border-radius: var(--cs-radius-small);

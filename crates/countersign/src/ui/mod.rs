@@ -1,5 +1,6 @@
 //! Widgets.
 
+mod cli_update;
 pub mod detail;
 pub mod editor;
 pub mod gates;

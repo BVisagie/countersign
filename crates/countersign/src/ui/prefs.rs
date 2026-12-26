@@ -17,8 +17,13 @@ const AUTOSTART: &str = r#"o.launch_on_start("countersign --background")"#;
 
 pub fn present(app: &Rc<App>) {
     let parent = super::window::current().map(|w| w.window.clone().upcast::<gtk::Widget>());
-    let dialog = build(app);
+    let dialog = build(app, false);
     dialog.present(parent.as_ref());
+}
+
+/// Put the offer in view without scrolling past the other settings.
+pub(super) fn review_cli_update(app: &Rc<App>, parent: &adw::ApplicationWindow) {
+    build(app, true).present(Some(parent));
 }
 
 fn spin(title: &str, subtitle: &str, min: f64, max: f64, value: u32) -> adw::SpinRow {
@@ -48,7 +53,7 @@ fn snippet(title: &str, text: &'static str) -> adw::ActionRow {
     row
 }
 
-fn build(app: &Rc<App>) -> adw::PreferencesDialog {
+fn build(app: &Rc<App>, cli_first: bool) -> adw::PreferencesDialog {
     let settings = app.settings.borrow().clone();
     let dialog = adw::PreferencesDialog::builder().title("Settings").search_enabled(false).build();
     let page = adw::PreferencesPage::new();
@@ -158,14 +163,18 @@ fn build(app: &Rc<App>) -> adw::PreferencesDialog {
         }
         _ => ("Not available".into(), String::new()),
     };
-    let cli_row = adw::ActionRow::builder().title(cli_title).subtitle(cli_subtitle).build();
+    let cli_row = adw::ActionRow::builder().title(cli_title).subtitle(cli_subtitle).use_markup(false).build();
     cli.add(&cli_row);
-    let choose =
-        gtk::Button::builder().label("Use a CLI on this computer…").valign(gtk::Align::Center).build();
-    cli_row.add_suffix(&choose);
+    if let Some(next) = super::cli_update::offered(&status.cli) {
+        cli.add(&update_row(app, &dialog, next));
+    }
+    // Keep the installed version and the lock warning together even in a
+    // narrow window. A long suffix would squeeze the version into a column.
+    let choose = adw::ButtonRow::builder().title("Use a CLI on this computer…").build();
+    cli.add(&choose);
     {
-        let (app, dialog) = (app.clone(), dialog.clone());
-        choose.connect_clicked(move |button| {
+        let (app, dialog) = (app.clone(), dialog.downgrade());
+        choose.connect_activated(move |button| {
             let window = button.root().and_downcast::<gtk::Window>();
             let chooser = gtk::FileDialog::builder().title("Choose the Bitwarden CLI").build();
             let (app, dialog) = (app.clone(), dialog.clone());
@@ -176,21 +185,22 @@ fn build(app: &Rc<App>) -> adw::PreferencesDialog {
                 // it and clash with `save`'s own borrow.
                 let settings = Settings { cli_path: Some(path), ..app.settings.borrow().clone() };
                 save(&app, settings);
-                dialog.close();
+                if let Some(dialog) = dialog.upgrade() {
+                    dialog.close();
+                }
             });
         });
     }
-    if let CliState::Ready { update: Some(next), .. } = &status.cli {
-        cli.add(&update_row(app, &dialog, next));
-    }
     if settings.cli_path.is_some() {
-        let managed = gtk::Button::builder().label("Use the managed CLI").valign(gtk::Align::Center).build();
-        cli_row.add_suffix(&managed);
-        let (app, dialog) = (app.clone(), dialog.clone());
-        managed.connect_clicked(move |_| {
+        let managed = adw::ButtonRow::builder().title("Use the managed CLI").build();
+        cli.add(&managed);
+        let (app, dialog) = (app.clone(), dialog.downgrade());
+        managed.connect_activated(move |_| {
             let settings = Settings { cli_path: None, ..app.settings.borrow().clone() };
             save(&app, settings);
-            dialog.close();
+            if let Some(dialog) = dialog.upgrade() {
+                dialog.close();
+            }
         });
     }
 
@@ -199,9 +209,16 @@ fn build(app: &Rc<App>) -> adw::PreferencesDialog {
     page.add(&sync);
     page.add(&desktop);
     page.add(&account);
-    page.add(&cli);
+    if cli_first {
+        page.insert(&cli, 0);
+    } else {
+        page.add(&cli);
+    }
     page.add(&about_group());
     dialog.add(&page);
+    if cli_first {
+        dialog.set_focus(Some(&cli_row));
+    }
 
     // Gather every control into one settings value and save it, at most
     // every 300 ms while a spin button is held.
@@ -290,6 +307,7 @@ fn update_row(app: &Rc<App>, dialog: &adw::PreferencesDialog, next: &str) -> adw
     let row = adw::ActionRow::builder()
         .title(format!("Version {next} is available"))
         .subtitle("Installing it locks Countersign")
+        .use_markup(false)
         .build();
     let install = busy_button("Install", &[]);
     install.set_valign(gtk::Align::Center);
@@ -331,4 +349,29 @@ pub(super) fn save(app: &Rc<App>, settings: Settings) {
             Err(e) => super::window::toast(&e.message),
         }
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[gtk::test]
+    #[ignore = "needs a display"]
+    fn reviewing_starts_at_the_installed_version_without_defaulting_to_install() {
+        adw::init().expect("libadwaita");
+        let app = App::new(adw::Application::builder().build(), Some(true));
+        app.status.borrow_mut().cli =
+            CliState::Ready { version: "2026.11.1".into(), managed: true, update: Some("2026.11.2".into()) };
+        let normal = build(&app, false);
+        assert_eq!(normal.visible_page().unwrap().group(0).unwrap().title(), "Clipboard");
+
+        let review = build(&app, true);
+        let cli = review.visible_page().unwrap().group(0).unwrap();
+        assert_eq!(cli.title(), "Bitwarden CLI");
+        assert_eq!(review.focus(), cli.row(0));
+        assert!(review.default_widget().is_none());
+        let offer = cli.row(1).and_downcast::<adw::ActionRow>().unwrap();
+        assert_eq!(offer.title(), "Version 2026.11.2 is available");
+        assert_eq!(offer.subtitle().as_deref(), Some("Installing it locks Countersign"));
+    }
 }
