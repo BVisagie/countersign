@@ -1284,6 +1284,31 @@ esac
         assert_eq!(offered_update(PINNED_VERSION, true), None);
     }
 
+    /// Both managed and chosen CLIs older than the minimum are rejected before
+    /// the vault can open.
+    #[tokio::test]
+    async fn rejects_cli_below_minimum_version() {
+        use countersign_bw::MINIMUM_VERSION;
+        let (daemon, root) = daemon();
+        let too_old = "2026.11.1";
+        let script = format!("#!/bin/sh\ncase \"$1\" in\n--version) echo {too_old} ;;\nesac\n");
+        let managed = daemon.paths.managed_cli(too_old);
+        std::fs::create_dir_all(managed.parent().unwrap()).unwrap();
+        write_script(&managed, &script);
+
+        daemon.refresh().await;
+        let expected = CliState::Unsupported { found: too_old.into(), minimum: MINIMUM_VERSION.to_string() };
+        assert_eq!(daemon.status().cli, expected);
+        assert_eq!(daemon.status().vault, VaultState::Unknown);
+
+        let custom = root.path().join("bw");
+        write_script(&custom, &script);
+        daemon.set_settings(Settings { cli_path: Some(custom), ..Settings::default() });
+        daemon.refresh().await;
+        assert_eq!(daemon.status().cli, expected);
+        assert_eq!(daemon.status().vault, VaultState::Unknown);
+    }
+
     /// An operation that locks does not wait for itself to finish.
     #[tokio::test]
     async fn locking_within_an_operation_does_not_wait_for_it() {

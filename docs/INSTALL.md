@@ -174,15 +174,18 @@ maximum: newer releases are accepted. The copy
 Countersign installs is pinned to one release, because its checksum is
 recorded in Countersign's source.
 
-A Countersign update can raise the pin. If Countersign manages your CLI,
-you'll see the new version below **Search vault** after unlocking. Choose
-**Review version…** to see it in **Settings → Bitwarden CLI**. Dismissing
-the notice hides it until you quit, even if you lock and unlock again.
+A Countersign update can raise the pin. While your installed copy is still
+supported, a managed CLI shows the new version below **Search vault** after
+unlocking. Choose **Review version…** to see it in **Settings → Bitwarden
+CLI**. Dismissing the notice hides it until you quit, even if you lock and
+unlock again.
 
 Countersign keeps using the previous copy until you choose **Install** in
 Settings. The vault stays open while the download is checked, then
 Countersign locks, switches to the new copy and removes the old one. If the
-download fails, nothing changes. If you chose a CLI yourself or use one
+download fails, nothing changes. If a Countersign update raises the minimum
+above your copy, Countersign asks you to install the new official CLI or
+choose a newer one before unlocking. If you chose a CLI yourself or use one
 from your `PATH`, update it as you normally would.
 
 ### Your own `bw` stays separate
