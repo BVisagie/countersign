@@ -1214,7 +1214,7 @@ pub(crate) mod tests {
 dir="$BITWARDENCLI_APPDATA_DIR"
 echo "$*" >> "$dir/calls"
 case "$1" in
-    --version) echo 2026.10.1 ;;
+    --version) echo 2026.11.2 ;;
     config) printf '%s' "$3" > "$dir/server"; echo 'Saved setting `config`.' ;;
     status)
         if [ -f "$dir/server" ]; then url="\"$(cat "$dir/server")\""; else url=null; fi
@@ -1273,6 +1273,40 @@ esac
         daemon.set_settings(Settings { cli_path: Some(own), ..Settings::default() });
         daemon.refresh().await;
         assert_eq!(daemon.status().cli, CliState::Ready { version: older, managed: false, update: None });
+    }
+
+    #[test]
+    fn offered_update_only_applies_to_older_managed_copies() {
+        let older = CliVersion::new(2026, 11, 1);
+        let expected = PinnedArchive::for_this_machine().is_some().then_some(PINNED_VERSION);
+        assert_eq!(offered_update(older, true), expected);
+        assert_eq!(offered_update(older, false), None);
+        assert_eq!(offered_update(PINNED_VERSION, true), None);
+    }
+
+    /// Both managed and chosen CLIs older than the minimum are rejected before
+    /// the vault can open.
+    #[tokio::test]
+    async fn rejects_cli_below_minimum_version() {
+        use countersign_bw::MINIMUM_VERSION;
+        let (daemon, root) = daemon();
+        let too_old = "2026.11.1";
+        let script = format!("#!/bin/sh\ncase \"$1\" in\n--version) echo {too_old} ;;\nesac\n");
+        let managed = daemon.paths.managed_cli(too_old);
+        std::fs::create_dir_all(managed.parent().unwrap()).unwrap();
+        write_script(&managed, &script);
+
+        daemon.refresh().await;
+        let expected = CliState::Unsupported { found: too_old.into(), minimum: MINIMUM_VERSION.to_string() };
+        assert_eq!(daemon.status().cli, expected);
+        assert_eq!(daemon.status().vault, VaultState::Unknown);
+
+        let custom = root.path().join("bw");
+        write_script(&custom, &script);
+        daemon.set_settings(Settings { cli_path: Some(custom), ..Settings::default() });
+        daemon.refresh().await;
+        assert_eq!(daemon.status().cli, expected);
+        assert_eq!(daemon.status().vault, VaultState::Unknown);
     }
 
     /// An operation that locks does not wait for itself to finish.

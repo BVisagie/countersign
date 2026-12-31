@@ -3,6 +3,29 @@
 What changed in each Countersign release. The Bitwarden CLI versions are
 the ones that release works with and installs.
 
+## 0.4.4
+
+This security update upgrades `zbus` to fix a D-Bus denial-of-service
+issue and raises the minimum supported Bitwarden CLI version to
+**2026.11.2**.
+
+**Restart after updating** so the background service gets the fix. Install
+the update, quit Countersign with `Ctrl+Q` and wait about a minute for the
+service to exit. To stop it immediately, run `pkill -x countersignd`.
+Then start Countersign again.
+
+- **D-Bus security.** Updated `zbus` to 6.11.1 (and `zbus_utils` to 6.2.2)
+  to address
+  [RUSTSEC-2026-0740](https://rustsec.org/advisories/RUSTSEC-2026-0740)
+  ([GHSA-v9rf-3vmw-55xv](https://github.com/z-galaxy/zbus/security/advisories/GHSA-v9rf-3vmw-55xv)).
+- **Bitwarden CLI.** Countersign now requires the official Bitwarden CLI
+  **2026.11.2 or newer** and installs 2026.11.2. If you still have an
+  older copy installed, choose **Install the official CLI** on the startup
+  prompt or update your own `bw` binary to 2026.11.2 or newer.
+- **Updated libraries.** Replaced yanked `field-offset` 0.3.7 with 0.3.8
+  and applied routine updates past the seven-day cooldown (`libc`, `zip`,
+  `ordered-stream`, `rustix`, `smallvec`).
+
 ## 0.4.3
 
 If Countersign manages your Bitwarden CLI, you can now see available

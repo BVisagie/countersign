@@ -149,7 +149,7 @@ Countersign downloads only when you ask, never in the background.
 
 ### Use your own CLI
 
-Any stable release **2026.10.1 or newer** works; prereleases and development
+Any stable release **2026.11.2 or newer** works; prereleases and development
 builds are refused. Put `bw` on your `PATH`, or choose it under **Settings →
 Bitwarden CLI → Use a CLI on this computer…**. **Use the managed CLI** switches
 back.
@@ -169,20 +169,23 @@ Countersign uses the first of:
 
 ### Versions
 
-The minimum, 2026.10.1, is the oldest release Countersign has been tested
-against. There is no maximum: newer releases are accepted. The copy
+The minimum, 2026.11.2, is the oldest release Countersign supports. There is no
+maximum: newer releases are accepted. The copy
 Countersign installs is pinned to one release, because its checksum is
 recorded in Countersign's source.
 
-A Countersign update can raise the pin. If Countersign manages your CLI,
-you'll see the new version below **Search vault** after unlocking. Choose
-**Review version…** to see it in **Settings → Bitwarden CLI**. Dismissing
-the notice hides it until you quit, even if you lock and unlock again.
+A Countersign update can raise the pin. While your installed copy is still
+supported, a managed CLI shows the new version below **Search vault** after
+unlocking. Choose **Review version…** to see it in **Settings → Bitwarden
+CLI**. Dismissing the notice hides it until you quit, even if you lock and
+unlock again.
 
 Countersign keeps using the previous copy until you choose **Install** in
 Settings. The vault stays open while the download is checked, then
 Countersign locks, switches to the new copy and removes the old one. If the
-download fails, nothing changes. If you chose a CLI yourself or use one
+download fails, nothing changes. If a Countersign update raises the minimum
+above your copy, Countersign asks you to install the new official CLI or
+choose a newer one before unlocking. If you chose a CLI yourself or use one
 from your `PATH`, update it as you normally would.
 
 ### Your own `bw` stays separate
@@ -234,7 +237,7 @@ If you use your own CLI, update it as you normally would.
 ## Troubleshooting
 
 **"This Bitwarden CLI is too old".** Countersign found a CLI older than
-2026.10.1, often Arch's package. Install the official CLI from the same
+2026.11.2, often Arch's package. Install the official CLI from the same
 page, or choose a newer one.
 
 **"Countersign can't reach the Bitwarden CLI".** The message below it comes
