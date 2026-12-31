@@ -1214,7 +1214,7 @@ pub(crate) mod tests {
 dir="$BITWARDENCLI_APPDATA_DIR"
 echo "$*" >> "$dir/calls"
 case "$1" in
-    --version) echo 2026.10.1 ;;
+    --version) echo 2026.11.2 ;;
     config) printf '%s' "$3" > "$dir/server"; echo 'Saved setting `config`.' ;;
     status)
         if [ -f "$dir/server" ]; then url="\"$(cat "$dir/server")\""; else url=null; fi
@@ -1273,6 +1273,15 @@ esac
         daemon.set_settings(Settings { cli_path: Some(own), ..Settings::default() });
         daemon.refresh().await;
         assert_eq!(daemon.status().cli, CliState::Ready { version: older, managed: false, update: None });
+    }
+
+    #[test]
+    fn offered_update_only_applies_to_older_managed_copies() {
+        let older = CliVersion::new(2026, 11, 1);
+        let expected = PinnedArchive::for_this_machine().is_some().then_some(PINNED_VERSION);
+        assert_eq!(offered_update(older, true), expected);
+        assert_eq!(offered_update(older, false), None);
+        assert_eq!(offered_update(PINNED_VERSION, true), None);
     }
 
     /// An operation that locks does not wait for itself to finish.
